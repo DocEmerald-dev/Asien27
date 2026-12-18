@@ -87,6 +87,23 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .zform .row label{flex:1 1 160px}
 .zform .row label.wide{flex:1 1 100%}
 .zform input:not([type=number]){width:100%}
+.sugd{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}
+.sugd>summary{cursor:pointer;color:var(--acc);font-weight:600;font-size:.92rem;list-style:none;padding:4px 0}
+.sugd>summary::-webkit-details-marker{display:none}
+.sugd>summary::before{content:'▸';display:inline-block;width:1.1em}
+.sugd[open]>summary::before{content:'▾'}
+.sug{display:grid;grid-template-columns:28px 1fr;gap:4px 8px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}
+.sug:first-child{border-top:0}
+.sug .ic{font-size:1.15rem;line-height:1.6}
+.sug .lk{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+a.sgo{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border:1px solid var(--acc);background:var(--soft);border-radius:8px;color:var(--fg);text-decoration:none;font-size:.9rem}
+a.sgo.main{background:var(--acc);color:var(--accfg)}
+a.sgo.sm{padding:3px 10px;font-size:.84rem;border-color:var(--line);background:var(--bg)}
+a.sgo:hover{filter:brightness(.96)}
+.ad{font-size:.68rem;font-weight:600;letter-spacing:.02em;padding:0 5px;border-radius:4px;background:var(--warnbg);color:var(--warn)}
+.adnote{font-size:.78rem;color:var(--mut);margin-top:6px}
+.pl .acts{display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.sbtn{padding:3px 9px;border:1px solid var(--acc);background:var(--soft);border-radius:8px;cursor:pointer;font-size:.8rem;color:var(--fg)}
 @media(max-width:820px){.planmap{grid-template-columns:1fr}.map{height:320px}}
 @media(max-width:520px){.stop{grid-template-columns:1fr}.facts{grid-template-columns:1fr}.facts dd{margin-bottom:6px}.gal-main,.gal-ph{height:200px}}
 </style>
@@ -105,10 +122,14 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <div class="dlgb" id="dlgB"></div>
 </div></dialog>
 <script type="module">
-import {firebaseConfig} from './config.js';
+import * as CFG from './config.js';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut,sendPasswordResetEmail} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {getFirestore,doc,collection,onSnapshot,setDoc} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+const firebaseConfig=CFG.firebaseConfig;
+/* Partner-Links (optional): in config.js als `export const partner = {...}` eintragen, siehe Anleitung. */
+const PARTNER=(CFG.partner&&typeof CFG.partner==='object')?CFG.partner:{};
 
 /* ---------- Standard-Reiseziele (vom Admin änderbar) ---------- */
 const Z0=[
@@ -180,6 +201,52 @@ const rt=(m,id)=>+((S.wishes[m].ratings||{})[id])||0;
 const paceF=()=>Number(S.trip.pace)||1;
 const paceName=()=>{const p=PACES.find(p=>p[0]===paceF());return p?p[1]:'Individuell (×'+paceF()+')'};
 const nts=d=>Math.max(1,Math.round(d.nt*paceF()));
+
+/* ---------- Vorschläge pro Stopp (Touren, Unterkunft, Anreise) ---------- */
+/* 12Go-Ortsnamen der Standardziele (für Bus, Zug, Fähre, Flug zwischen zwei Stopps) */
+const GO12={bkk:'bangkok',cnx:'chiang-mai',kbi:'krabi',usm:'koh-samui',han:'hanoi',nbh:'ninh-binh',hoi:'hoi-an',sgn:'ho-chi-minh-city',rep:'siem-reap',pnh:'phnom-penh',lpq:'luang-prabang',dps:'bali',jog:'yogyakarta',lbj:'labuan-bajo',kul:'kuala-lumpur',pen:'penang',sin:'singapore',pls:'el-nido',ceb:'cebu',mnl:'manila',tyo:'tokyo',kyo:'kyoto',spk:'sapporo',sel:'seoul',pus:'busan',pek:'beijing',sha:'shanghai',ctu:'chengdu',hkg:'hong-kong',tpe:'taipei',del:'delhi',jai:'jaipur',goi:'goa',cok:'kochi',ktm:'kathmandu',cmb:'colombo',mle:'male'};
+const iso=n=>new Date(n*864e5).toISOString().slice(0,10);
+const shortD=n=>new Date(n*864e5).toLocaleDateString('de-DE',{timeZone:'UTC',day:'2-digit',month:'2-digit'});
+const term=d=>(d.ta||d.n.replace(/\s*\(.*?\)\s*/g,' ')).trim();
+const qs=o=>Object.entries(o).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
+/* Hängt die eigene Partner-Kennung an (Parameter wie "partner_id=123" oder Vorlage mit {url}) */
+function aff(key,url){
+  const v=String(PARTNER[key]||'').trim();
+  if(!v)return{url,ad:false};
+  if(v.includes('{url}'))return{url:v.replace('{url}',encodeURIComponent(url)),ad:true};
+  return{url:url+(url.includes('?')?'&':'?')+v.replace(/^[?&]/,''),ad:true};
+}
+const anyAd=()=>['getyourguide','booking','twelvego'].some(k=>String(PARTNER[k]||'').trim());
+function sgo(key,url,label,cls){
+  const a=key?aff(key,url):{url,ad:false};
+  return '<a class="sgo'+(cls?' '+cls:'')+'" href="'+esc(a.url)+'" target="_blank" rel="noopener'+(a.ad?' sponsored':'')+'">'+label+(a.ad?' <span class="ad">Anzeige</span>':'')+'</a>';
+}
+const pers=n=>n===1?'1 Person':n+' Personen';
+function sugHTML(P,i){
+  const it=P.items[i],d=byId[it.id];if(!d)return '';
+  const pv=i?P.items[i-1]:null,pd=pv?byId[pv.id]:null,q=term(d),n=Math.max(1,it.who.length);
+  let h='';
+  // Touren & Tickets
+  const gyg=x=>'https://www.getyourguide.de/s/?'+qs({q:x});
+  h+='<div class="sug"><span class="ic" aria-hidden="true">🎟️</span><div><b>Touren & Tickets</b><div class="mut">Aktivitäten in '+esc(q)+' ansehen und für '+pers(n)+' buchen.</div><div class="lk">'+
+    sgo('getyourguide',gyg(q),'Touren in '+esc(q),'main')+
+    d.top.slice(0,3).map(t=>sgo('getyourguide',gyg(t.replace(/\s*\(.*?\)\s*/g,' ').trim()+' '+q),esc(t),'sm')).join('')+'</div></div></div>';
+  // Unterkunft
+  const bk='https://www.booking.com/searchresults.de.html?'+qs({ss:q,checkin:iso(it.A),checkout:iso(it.B),group_adults:n,no_rooms:1,group_children:0});
+  h+='<div class="sug"><span class="ic" aria-hidden="true">🛏️</span><div><b>Unterkunft</b><div class="mut">'+shortD(it.A)+' – '+shortD(it.B)+' · '+nights(it.n)+' · '+pers(n)+'</div><div class="lk">'+
+    sgo('booking',bk,'Unterkünfte suchen','main')+'</div></div></div>';
+  // Anreise vom vorherigen Stopp
+  if(pv&&pd){
+    const both=it.who.filter(m=>pv.who.includes(m)).length||n,dep=pv.B;
+    const a=GO12[pd.id],b=GO12[d.id];
+    const gm='https://www.google.com/maps/dir/?'+qs({api:1,origin:term(pd),destination:q});
+    h+='<div class="sug"><span class="ic" aria-hidden="true">🚌</span><div><b>Anreise ab '+esc(pd.n)+'</b><div class="mut">'+(it.km?it.km.toLocaleString('de-DE')+' km · ':'')+'Abfahrt '+shortD(dep)+' · '+pers(both)+'</div><div class="lk">'+
+      (a&&b&&a!==b?sgo('twelvego','https://12go.asia/de/travel/'+a+'/'+b+'?'+qs({date:iso(dep),people:both}),'Bus, Zug, Fähre & Flug vergleichen','main'):'')+
+      sgo('',gm,'Route auf Google Maps',a&&b&&a!==b?'sm':'main')+'</div></div></div>';
+  }
+  if(anyAd())h+='<div class="adnote">Links mit „Anzeige“ sind Partner-Links: Bucht ihr darüber, erhält der Betreiber dieser Seite eine Provision. Für euch ändert sich der Preis nicht.</div>';
+  return h;
+}
 
 /* ---------- Planung ---------- */
 function sim(order,E){
@@ -279,8 +346,8 @@ function dashHTML(P){
   if(P.err)h+='<div class="warn">'+esc(P.err)+'</div>';
   else{
     const mineI=P.items.filter(i=>i.who.includes(S.uid));
-    h+=mineI.length?mineI.map((i,k)=>{const d=byId[i.id],r=rt(S.uid,i.id);
-      return '<div class="pl"><span class="num l'+r+'b">'+(k+1)+'</span><div><b>'+esc(d.n)+'</b> <span class="mut">'+esc(d.c)+'</span><div class="mut">'+fmt(i.A)+' – '+fmt(i.B)+' · '+nights(i.n)+' · mit '+(i.who.length-1)+' weiteren</div></div>'+infoBtn(d)+'</div>'}).join(''):
+    h+=mineI.length?mineI.map((i,k)=>{const d=byId[i.id],r=rt(S.uid,i.id),gi=P.items.indexOf(i);
+      return '<div class="pl"><span class="num l'+r+'b">'+(k+1)+'</span><div><b>'+esc(d.n)+'</b> <span class="mut">'+esc(d.c)+'</span><div class="mut">'+fmt(i.A)+' – '+fmt(i.B)+' · '+nights(i.n)+' · mit '+(i.who.length-1)+' weiteren</div></div><div class="acts">'+infoBtn(d)+'<button class="sbtn" data-a="sug" data-i="'+gi+'" data-d="'+esc(d.id)+'" aria-label="Vorschläge für '+esc(d.n)+'">Buchen</button></div></div>'}).join(''):
       '<p class="mut">Noch keine Stopps für dich: Bewerte unten Ziele und prüfe deine Verfügbarkeit. Auf der Karte siehst du schon alle Ziele, die du ausgewählt hast.</p>';
   }
   h+='</div><div><div id="mapslot"></div><div class="legend"><span><i style="background:var(--r3)"></i>Muss!</span><span><i style="background:var(--r2)"></i>Gern</span><span><i style="background:var(--r1)"></i>Okay</span><span><i class="h"></i>ausgewählt, (noch) nicht in deinem Plan</span><span>Zahl = Reihenfolge</span></div></div></div>';
@@ -310,7 +377,8 @@ function planHTML(P){
       (it.wait?'<div class="mut">Puffer davor: '+it.wait+(it.wait===1?' Tag':' Tage')+' (bis zum Fixtermin)</div>':'')+
       '<div class="chips">'+(it.who.length?chips(it.who):'<span class="mut">Niemand verfügbar/interessiert</span>')+'</div>'+
       (it.miss.length?'<div class="mut">Möchten mit, sind aber nicht im ganzen Zeitraum verfügbar: '+it.miss.map(m=>esc(nm(m))).join(', ')+'</div>':'')+
-      (it.low?'<div class="warn">Unter der Mindestgröße ('+it.who.length+' von '+P.eff+')</div>':'')+'</div></div>';
+      (it.low?'<div class="warn">Unter der Mindestgröße ('+it.who.length+' von '+P.eff+')</div>':'')+
+      '<details class="sugd" data-sug="'+esc(it.id)+'"'+(S.sugOpen&&S.sugOpen[it.id]?' open':'')+'><summary>Vorschläge: Touren, Unterkunft'+(i?', Anreise':'')+'</summary>'+sugHTML(P,i)+'</details></div></div>';
   });
   if(P.skipped.length)h+='<h2>Nicht eingeplant (kein Platz im Zeitraum)</h2><div class="card">'+P.skipped.map(c=>esc(byId[c.id].n)+' <span class="mut">(Wertung '+c.sc+', '+c.k+' Interessent(en))</span>').join('<br>')+'</div>';
   return h;
@@ -480,7 +548,9 @@ function openInfo(id){
     '<dt>Interesse</dt><dd>'+k+' von '+M.length+' Reisenden'+(r!=null?' · deine Bewertung: '+LV[r]:'')+'</dd></dl>'+
     '<b>Top 5 Sehenswürdigkeiten</b>'+(d.top.length?'<ol class="top5">'+d.top.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol>':'<p class="mut">Noch keine Top 5 hinterlegt.</p>')+
     '<p class="mut" style="margin:4px 0 8px">Ausgewählte Highlights. Die aktuelle Rangliste mit Bewertungen findest du bei Tripadvisor.</p>'+
-    '<a class="go btnlink" href="https://www.tripadvisor.de/Search?q='+q+'" target="_blank" rel="noopener">Top-Liste auf Tripadvisor öffnen</a>'+
+    '<div class="row"><a class="go btnlink" href="https://www.tripadvisor.de/Search?q='+q+'" target="_blank" rel="noopener">Top-Liste auf Tripadvisor öffnen</a>'+
+    sgo('getyourguide','https://www.getyourguide.de/s/?'+qs({q:term(d)}),'Touren & Tickets ansehen')+'</div>'+
+    (anyAd()?'<div class="adnote">„Anzeige“ = Partner-Link: Bei einer Buchung erhält der Betreiber dieser Seite eine Provision, der Preis bleibt gleich.</div>':'')+
     '<h4 style="margin:16px 0 4px">Aus Wikipedia</h4><div id="wtxt" class="mut">Wird geladen …</div>';
   if(!dlg.open){if(typeof dlg.showModal==='function')dlg.showModal();else dlg.setAttribute('open','')}
   document.querySelector('#dlg .dlgb').scrollTop=0;
@@ -505,6 +575,18 @@ dlg.addEventListener('click',e=>{
   else if(b.dataset.a==='gal'){document.getElementById('gal').innerHTML=galHTML(+b.dataset.i)}
 });
 dlg.addEventListener('close',()=>{CUR=null});
+function openSug(i,id){
+  const P=compute();if(P.err)return;
+  let k=P.items[i]&&P.items[i].id===id?i:P.items.findIndex(x=>x.id===id);
+  const it=P.items[k];if(!it)return;
+  const d=byId[it.id];CUR=null;GAL=[];
+  document.getElementById('dlgT').textContent='Vorschläge: '+d.n;
+  document.getElementById('dlgS').textContent=fmt(it.A)+' – '+fmt(it.B)+' · '+nights(it.n)+' · '+pers(Math.max(1,it.who.length));
+  document.getElementById('dlgB').innerHTML=sugHTML(P,k);
+  if(!dlg.open){if(typeof dlg.showModal==='function')dlg.showModal();else dlg.setAttribute('open','')}
+  document.querySelector('#dlg .dlgb').scrollTop=0;
+}
+document.addEventListener('toggle',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.sug){S.sugOpen=S.sugOpen||{};if(t.open)S.sugOpen[t.dataset.sug]=1;else delete S.sugOpen[t.dataset.sug]}},true);
 
 /* ---------- Render & Ereignisse ---------- */
 const app=document.getElementById('app');
@@ -568,6 +650,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b||b.closest('dialog'))return;
   const a=b.dataset.a;
   if(a==='info'){openInfo(b.dataset.d);return}
+  if(a==='sug'){openSug(+b.dataset.i,b.dataset.d);return}
   if(!S.ready)return;
   const d=b.dataset.d;
   if(a==='tab'){S.tab=b.dataset.v}
