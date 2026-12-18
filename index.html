@@ -533,6 +533,19 @@ function galHTML(i){
     '<div class="mut" style="font-size:.78rem;margin-top:3px">Bild: <a href="'+esc(g.page)+'" target="_blank" rel="noopener">Wikimedia Commons</a> (Urheber und Lizenz auf der Bildseite)</div>'+
     (GAL.length>1?'<div class="gal-th">'+GAL.map((x,k)=>'<button data-a="gal" data-i="'+k+'" class="'+(k===i?'on':'')+'" aria-label="Bild '+(k+1)+'"><img src="'+esc(x.src)+'" alt="" loading="lazy"></button>').join('')+'</div>':'');
 }
+/* Vorschläge im Infofenster: mit Daten und Personenzahl, wenn das Ziel im Reiseplan ist */
+function infoSugHTML(id){
+  const d=byId[id];if(!d)return '';
+  let P=null;try{if(S.ready)P=compute()}catch(e){P=null}
+  const its=P&&!P.err?P.items:[];
+  let k=its.findIndex(x=>x.id===id&&x.who.includes(S.uid));if(k<0)k=its.findIndex(x=>x.id===id);
+  let h='<h4 style="margin:18px 0 2px">Vorschläge: Touren, Unterkunft, Anreise</h4>';
+  if(k>=0){const it=its[k];h+='<div class="mut">Für den Stopp '+fmt(it.A)+' – '+fmt(it.B)+' · '+nights(it.n)+' · '+pers(Math.max(1,it.who.length))+'</div>'+sugHTML(P,k)}
+  else{h+='<div class="mut">'+esc(d.n)+' ist noch nicht im Reiseplan. Unterkunft und Anreise mit passenden Daten erscheinen hier, sobald das Ziel eingeplant ist.</div>'+
+    '<div class="sug"><span class="ic" aria-hidden="true">🎟️</span><div><b>Touren & Tickets</b><div class="lk">'+sgo('getyourguide','https://www.getyourguide.de/s/?'+qs({q:term(d)}),'Touren in '+esc(term(d)),'main')+'</div></div></div>'+
+    (anyAd()?'<div class="adnote">Links mit „Anzeige“ sind Partner-Links: Bucht ihr darüber, erhält der Betreiber dieser Seite eine Provision. Für euch ändert sich der Preis nicht.</div>':'')}
+  return h;
+}
 function openInfo(id){
   const d=byId[id];if(!d)return;
   CUR=id;GAL=[];
@@ -548,9 +561,8 @@ function openInfo(id){
     '<dt>Interesse</dt><dd>'+k+' von '+M.length+' Reisenden'+(r!=null?' · deine Bewertung: '+LV[r]:'')+'</dd></dl>'+
     '<b>Top 5 Sehenswürdigkeiten</b>'+(d.top.length?'<ol class="top5">'+d.top.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol>':'<p class="mut">Noch keine Top 5 hinterlegt.</p>')+
     '<p class="mut" style="margin:4px 0 8px">Ausgewählte Highlights. Die aktuelle Rangliste mit Bewertungen findest du bei Tripadvisor.</p>'+
-    '<div class="row"><a class="go btnlink" href="https://www.tripadvisor.de/Search?q='+q+'" target="_blank" rel="noopener">Top-Liste auf Tripadvisor öffnen</a>'+
-    sgo('getyourguide','https://www.getyourguide.de/s/?'+qs({q:term(d)}),'Touren & Tickets ansehen')+'</div>'+
-    (anyAd()?'<div class="adnote">„Anzeige“ = Partner-Link: Bei einer Buchung erhält der Betreiber dieser Seite eine Provision, der Preis bleibt gleich.</div>':'')+
+    '<a class="go btnlink" href="https://www.tripadvisor.de/Search?q='+q+'" target="_blank" rel="noopener">Top-Liste auf Tripadvisor öffnen</a>'+
+    infoSugHTML(id)+
     '<h4 style="margin:16px 0 4px">Aus Wikipedia</h4><div id="wtxt" class="mut">Wird geladen …</div>';
   if(!dlg.open){if(typeof dlg.showModal==='function')dlg.showModal();else dlg.setAttribute('open','')}
   document.querySelector('#dlg .dlgb').scrollTop=0;
